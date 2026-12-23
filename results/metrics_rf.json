@@ -1,0 +1,35 @@
+{
+  "model": "RandomForestClassifier n_estimators=300",
+  "words": [
+    "24 Argentina",
+    "28 Where",
+    "30 Birthday",
+    "33 Hungry",
+    "36 Music",
+    "42 Deaf",
+    "46 Candy",
+    "50 Accept",
+    "51 Thanks",
+    "56 Help",
+    "57 Dance",
+    "59 Buy",
+    "61 Run",
+    "63 Give",
+    "64 Find"
+  ],
+  "dropped_words": [
+    "40 Patience"
+  ],
+  "test_clips": 150,
+  "accuracy": 0.8867,
+  "macro_precision": 0.8968,
+  "macro_recall": 0.8867,
+  "macro_f1": 0.8849,
+  "accuracy_per_test_subject": {
+    "9": 0.9333,
+    "10": 0.84
+  },
+  "ms_per_clip": 0.4,
+  "features": 506,
+  "notes": "Test signers 009 and 010 were never used for training, tuning or model selection."
+}
