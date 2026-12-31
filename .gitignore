@@ -4,3 +4,5 @@ __pycache__/
 data/raw/
 *.mp4
 *.lnk
+
+*.whl

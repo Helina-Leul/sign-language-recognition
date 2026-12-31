@@ -7,10 +7,10 @@ import numpy as np
 import pandas as pd
 
 from extract_keypoints import extract_clip, make_detector, VIDEO_DIR
-from train_rf import KP_NPZ, ROOT, SPLIT_CSV, clip_features
-
+from train_rf import DROP_SIGNS, KP_NPZ, ROOT, SPLIT_CSV, clip_features
 MODEL_PATH = ROOT / "models" / "rf_baseline.joblib"
 NO_SIGN = "No clear sign"
+MIN_HAND_RATE = 0.10   # minimum part of frames with a hand; chosen on val only
 
 
 def load_model():
@@ -21,23 +21,28 @@ def load_model():
     return clf, labels
 
 
-def predict_points(clf, labels, pts, mask, conf_min=0.50):
-    """One clip -> word, confidence, top 3 (word, prob)."""
+def predict_points(clf, labels, pts, mask, conf_min=0.50, min_hand_rate=MIN_HAND_RATE):
+    """One clip -> word, confidence, top 3 (word, prob).
+    Reject the clip if too few frames have a hand, before we accept a word."""
+    hand_rate = float(mask.any(axis=1).mean())
     x = clip_features(pts, mask)[None, :]
     probs = clf.predict_proba(x)[0]
     order = np.argsort(probs)[::-1]
     top = [(labels[i], float(probs[i])) for i in order[:3]]
+    if hand_rate < min_hand_rate:
+        return NO_SIGN, top[0][1], top
     word = top[0][0] if top[0][1] >= conf_min else NO_SIGN
     return word, top[0][1], top
 
 
 def valcheck():
-    """Pick conf_min using val only."""
+    """Pick conf_min using val only. Separate the 15 supported words
+    from the 5 Patience clips (Patience was not in training)."""
     kp = np.load(KP_NPZ)
     names = [str(n) for n in kp["names"]]
     idx = {n: i for i, n in enumerate(names)}
     df = pd.read_csv(SPLIT_CSV)
-    df["name"] = df["file"].map(lambda p: Path(p).stem)
+    df["name"] = df["file"].map(lambda p: Path(str(p).replace("\\", "/")).stem)
     df = df[df["split"] == "val"].reset_index(drop=True)
     clf, labels = load_model()
     X = np.stack([clip_features(kp["points"][idx[n]], kp["mask"][idx[n]])
@@ -46,13 +51,24 @@ def valcheck():
     conf = probs.max(axis=1)
     pred_id = clf.classes_[probs.argmax(axis=1)]
     true_id = df["sign_id"].to_numpy()
-    print(f"Val clips: {len(df)}")
-    print("conf_min  kept%  acc(kept)  acc(all)")
+    hand = np.array([float(kp["mask"][idx[n]].any(axis=1).mean())
+                     for n in df["name"]])
+    known = (~df["sign_id"].isin(DROP_SIGNS)).to_numpy()   # 15 supported words
+    print(f"Val clips: {len(df)} | supported: {int(known.sum())} | "
+          f"Patience (not trained): {int((~known).sum())}")
+    print(f"Supported val clips only (hand rule: hand rate >= {MIN_HAND_RATE:.2f}):")
+    print("conf_min  kept%  acc(kept)  correct/all")
+    tk, pk = true_id[known], pred_id[known]
+    ok_hand = hand[known] >= MIN_HAND_RATE
     for t in (0.30, 0.40, 0.50, 0.60, 0.70, 0.80):
-        keep = conf >= t
-        acc_all = (pred_id == true_id).mean()
-        acc_keep = (pred_id[keep] == true_id[keep]).mean() if keep.any() else 0.0
-        print(f"{t:8.2f}  {keep.mean() * 100:5.1f}  {acc_keep:9.3f}  {acc_all:8.3f}")
+        keep = ok_hand & (conf[known] >= t)
+        acc_keep = (pk[keep] == tk[keep]).mean() if keep.any() else 0.0
+        correct_all = (pk[keep] == tk[keep]).sum() / known.sum()
+        print(f"{t:8.2f}  {keep.mean() * 100:5.1f}  {acc_keep:9.3f}  {correct_all:8.3f}")
+    accept = (hand >= MIN_HAND_RATE) & (conf >= 0.50)
+    n_pat = int((~known).sum())
+    print(f"Patience rejected by the app rule at 0.50: "
+          f"{int((~accept[~known]).sum())} of {n_pat}")
 
 
 def main():

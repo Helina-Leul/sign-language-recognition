@@ -15,7 +15,7 @@ points, mask = kp["points"], kp["mask"]
 
 df = pd.read_csv(ROOT / "data" / "split.csv")
 df = df[(df["split"] == "test") & (~df["sign_id"].isin([40]))].copy()
-df["name"] = df["file"].map(lambda p: Path(p).stem)
+df["name"] = df["file"].map(lambda p: Path(str(p).replace("\\", "/")).stem)
 df["hand"] = [float(mask[idx[n]].any(axis=1).mean()) for n in df["name"]]
 df["both"] = [float(mask[idx[n]].all(axis=1).mean()) for n in df["name"]]
 

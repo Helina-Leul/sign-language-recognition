@@ -69,6 +69,9 @@ def extract_clip(detector, path):
             stats["both"] += int(m.all())
         i += 1
     cap.release()
+    if not pts:
+        return (np.zeros((SEQ_LEN, MAX_HANDS, 21, 3), dtype=np.float32),
+                np.zeros((SEQ_LEN, MAX_HANDS), dtype=np.uint8), stats)
     pts = np.stack(pts)
     masks = np.stack(masks)
     idx = np.linspace(0, len(pts) - 1, SEQ_LEN).round().astype(int)
@@ -96,7 +99,7 @@ def main():
         kept_sum, any_sum, useful = 0, 0, 0
         t0 = time.time()
         for k, row in df.iterrows():
-            path = VIDEO_DIR / Path(row["file"]).name
+            path = VIDEO_DIR / Path(str(row["file"]).replace("\\", "/")).name
             pts, mask, s = extract_clip(detector, path)
             names.append(path.stem)
             all_pts.append(pts)

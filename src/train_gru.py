@@ -1,3 +1,4 @@
+import json
 import time
 from pathlib import Path
 
@@ -90,7 +91,7 @@ def main():
     idx = {n: i for i, n in enumerate(names)}
 
     df = pd.read_csv(SPLIT_CSV)
-    df["name"] = df["file"].map(lambda p: Path(p).stem)
+    df["name"] = df["file"].map(lambda p: Path(str(p).replace("\\", "/")).stem)
     df = df[~df["sign_id"].isin(DROP_SIGNS)].reset_index(drop=True)
     rows = [idx[n] for n in df["name"]]
 
@@ -155,6 +156,29 @@ def main():
             model(torch.from_numpy(X[i:i + 1]))
     ms = (time.time() - t0) / len(te) * 1000
     print(f"\nPrediction time: {ms:.2f} ms per clip")
+
+    metrics = {
+        "model": "GRU hidden=64 epochs=80 (comparison only)",
+        "words": [f"{int(v)} {names_by_id[v]}" for v in labels],
+        "dropped_words": ["40 Patience"],
+        "train_clips": int(len(tr)),
+        "val_clips": int(len(va)),
+        "test_clips": int(len(te)),
+        "train_accuracy": round(float(accuracy_score(y[tr], predict(model, X[tr]))), 4),
+        "val_accuracy": round(float(best_val), 4),
+        "accuracy": round(float(accuracy_score(y[te], pred)), 4),
+        "macro_precision": round(float(p), 4),
+        "macro_recall": round(float(r), 4),
+        "macro_f1": round(float(f1), 4),
+        "best_epoch": int(best_epoch),
+        "ms_per_clip": round(float(ms), 2),
+        "notes": "Comparison model only. The app uses the Random Forest. Test signers 009 and 010 were never used for training or model selection.",
+    }
+    RES = ROOT / "results"
+    RES.mkdir(exist_ok=True)
+    with open(RES / "metrics_gru.json", "w", encoding="utf-8") as f:
+        json.dump(metrics, f, indent=2)
+    print("Saved", RES / "metrics_gru.json")
 
     MODEL_OUT.parent.mkdir(exist_ok=True)
     torch.save({

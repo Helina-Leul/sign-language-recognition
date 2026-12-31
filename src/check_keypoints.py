@@ -12,7 +12,7 @@ any_f = mask.any(axis=2).mean(axis=1)   # share of frames with >= 1 hand
 both_f = mask.all(axis=2).mean(axis=1)  # share of frames with 2 hands
 
 df = pd.read_csv(ROOT / "data" / "split.csv")
-df["name"] = df["file"].map(lambda p: Path(p).stem)
+df["name"] = df["file"].map(lambda p: Path(str(p).replace("\\", "/")).stem)
 det = pd.DataFrame({"name": names, "any_rate": any_f, "both_rate": both_f})
 df = df.merge(det, on="name", how="left")
 print("Rows with no keypoints:", int(df["any_rate"].isna().sum()))

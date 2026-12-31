@@ -16,6 +16,7 @@ from sklearn.metrics import (
 )
 
 from train_rf import clip_features, DROP_SIGNS
+from predict import MIN_HAND_RATE
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "results"
@@ -29,7 +30,7 @@ def main():
     idx = {n: i for i, n in enumerate(names)}
 
     df = pd.read_csv(ROOT / "data" / "split.csv")
-    df["name"] = df["file"].map(lambda p: Path(p).stem)
+    df["name"] = df["file"].map(lambda p: Path(str(p).replace("\\", "/")).stem)
     df = df[~df["sign_id"].isin(DROP_SIGNS)].reset_index(drop=True)
     rows = [idx[n] for n in df["name"]]
     X = np.stack([clip_features(points[i], mask[i]) for i in rows])
@@ -91,6 +92,21 @@ def main():
     fig.savefig(RES / "confusion_rf_test.png", dpi=150)
     plt.close(fig)
 
+        # App behavior: same two rules as src/predict.py at conf_min 0.50.
+    conf_min = 0.50
+    probs = clf.predict_proba(X_te)
+    conf = probs.max(axis=1)
+    hand = np.array([float(mask[i].any(axis=1).mean())
+                     for i in [idx[n] for n in df_te["name"]]])
+    ok_hand = hand >= MIN_HAND_RATE
+    accept = ok_hand & (conf >= conf_min)
+    correct = pred == y_te
+    cov = float(accept.mean())
+    acc_acc = float(correct[accept].mean()) if accept.any() else 0.0
+    cor_all = float((correct & accept).sum() / len(y_te))
+    print(f"\nApp at conf_min {conf_min:.2f}, hand rate >= {MIN_HAND_RATE:.2f}: "
+          f"accepted {cov:.1%} | accuracy among accepted {acc_acc:.3f} | "
+          f"correct accepted / all {cor_all:.3f}")
     metrics = {
         "model": "RandomForestClassifier n_estimators=300",
         "words": [f"{i} {names_by_id[i]}" for i in labels],
@@ -103,6 +119,18 @@ def main():
         "accuracy_per_test_subject": by_subj,
         "ms_per_clip": round(float(ms), 2),
         "features": 506,
+                "app_at_threshold": {
+            "conf_min": conf_min,
+            "min_hand_rate": MIN_HAND_RATE,
+            "accepted": int(accept.sum()),
+            "total": int(len(y_te)),
+            "coverage": round(cov, 4),
+            "accuracy_among_accepted": round(acc_acc, 4),
+            "correct_accepted_over_all": round(cor_all, 4),
+            "rejected_low_hand": int((~ok_hand).sum()),
+            "rejected_low_conf": int((ok_hand & (conf < conf_min)).sum()),
+            "notes": "Rules chosen on validation data only. Rejected clips show NO_SIGN in the app. Accuracy among accepted is not comparable with the 0.887 accuracy on all test clips.",
+        },
         "notes": "Test signers 009 and 010 were never used for training, tuning or model selection.",
     }
     with open(RES / "metrics_rf.json", "w", encoding="utf-8") as f:

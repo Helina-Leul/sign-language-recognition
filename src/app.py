@@ -11,7 +11,7 @@ import mediapipe as mp
 import numpy as np
 
 from extract_keypoints import extract_clip, make_detector
-from predict import NO_SIGN, load_model, predict_points
+from predict import MIN_HAND_RATE, NO_SIGN, load_model, predict_points
 
 CLF, LABELS = load_model()
 DETECTOR = make_detector()
@@ -34,18 +34,32 @@ LIVE = {
 }
 
 
+def _reject_reason(word, any_frames, min_hand):
+    """Explain why the app shows NO_SIGN."""
+    if word != NO_SIGN:
+        return ""
+    if any_frames < min_hand:
+        return "\nReason: too few frames with a hand."
+    return "\nReason: confidence is below 0.50."
+
+
 # ---------- Upload tab ----------
 
 def recognize(video_path):
     if not video_path:
         return "Please upload a short video.", "", {}
-    pts, mask, s = extract_clip(DETECTOR, Path(video_path))
+    pts, mask, _ = extract_clip(DETECTOR, Path(video_path))
     word, conf, top = predict_points(CLF, LABELS, pts, mask)
+    any_frames = int(mask.any(axis=1).sum())
+    both_frames = int(mask.all(axis=1).sum())
+    min_hand = int(np.ceil(MIN_HAND_RATE * len(mask)))
     detail = (
-        f"Frames with a hand: {s['any']} of {s['kept']} | "
-        f"two hands: {s['both']} frames\n"
-        f"Top word confidence: {conf:.2f} | threshold: 0.50"
+        f"Frames with a hand: {any_frames} of {len(mask)} | "
+        f"two hands: {both_frames} frames\n"
+        f"Top word confidence: {conf:.2f} | threshold: 0.50 | "
+        f"min hand frames: {min_hand}"
     )
+    detail += _reject_reason(word, any_frames, min_hand)
     return word, detail, {w: p for w, p in top}
 
 
@@ -157,11 +171,14 @@ def tick():
         word, conf, top = predict_points(CLF, LABELS, pts, mask)
         any_frames = int(mask.any(axis=1).sum())
         both_frames = int(mask.all(axis=1).sum())
+        min_hand = int(np.ceil(MIN_HAND_RATE * WIN))
         detail = (
             f"Frames with a hand: {any_frames} of {WIN} | "
             f"two hands: {both_frames} frames\n"
-            f"Top word confidence: {conf:.2f} | threshold: 0.50"
+            f"Top word confidence: {conf:.2f} | threshold: 0.50 | "
+            f"min hand frames: {min_hand}"
         )
+        detail += _reject_reason(word, any_frames, min_hand)
         top_dict = {w: p for w, p in top}
         LIVE["word"] = word
         LIVE["detail"] = detail
@@ -191,7 +208,7 @@ with gr.Blocks(title="Sign Language Word Recognition", css=CSS) as demo:
                 video = gr.Video(label="Sign clip", sources=["upload"], width=420)
                 with gr.Column():
                     word_out = gr.Textbox(label="Predicted word", elem_classes="big-word")
-                    details = gr.Textbox(label="Details", lines=2)
+                    details = gr.Textbox(label="Details", lines=3)
                     top_out = gr.Label(label="Top 3 probabilities", num_top_classes=3)
             btn = gr.Button("Recognize", variant="primary")
             btn.click(recognize, inputs=video, outputs=[word_out, details, top_out])
@@ -206,7 +223,7 @@ with gr.Blocks(title="Sign Language Word Recognition", css=CSS) as demo:
                 preview = gr.Image(label="Camera view", height=340)
                 with gr.Column():
                     live_word = gr.Textbox(label="Predicted word", elem_classes="big-word")
-                    live_details = gr.Textbox(label="Details", lines=2)
+                    live_details = gr.Textbox(label="Details", lines=3)
                     live_top = gr.Label(label="Top 3 probabilities", num_top_classes=3)
             with gr.Row():
                 start_btn = gr.Button("Start camera", variant="primary")

@@ -29,7 +29,19 @@
     "9": 0.9333,
     "10": 0.84
   },
-  "ms_per_clip": 0.4,
+  "ms_per_clip": 0.37,
   "features": 506,
+  "app_at_threshold": {
+    "conf_min": 0.5,
+    "min_hand_rate": 0.1,
+    "accepted": 107,
+    "total": 150,
+    "coverage": 0.7133,
+    "accuracy_among_accepted": 0.9907,
+    "correct_accepted_over_all": 0.7067,
+    "rejected_low_hand": 3,
+    "rejected_low_conf": 40,
+    "notes": "Rules chosen on validation data only. Rejected clips show NO_SIGN in the app. Accuracy among accepted is not comparable with the 0.887 accuracy on all test clips."
+  },
   "notes": "Test signers 009 and 010 were never used for training, tuning or model selection."
 }

@@ -60,7 +60,7 @@ def main():
     idx = {n: i for i, n in enumerate(names)}
 
     df = pd.read_csv(SPLIT_CSV)
-    df["name"] = df["file"].map(lambda p: Path(p).stem)
+    df["name"] = df["file"].map(lambda p: Path(str(p).replace("\\", "/")).stem)
     df = df[~df["sign_id"].isin(DROP_SIGNS)].reset_index(drop=True)
     rows = [idx[n] for n in df["name"]]
 

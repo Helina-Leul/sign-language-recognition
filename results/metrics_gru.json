@@ -1,0 +1,35 @@
+{
+  "model": "GRU hidden=64 epochs=80 (comparison only)",
+  "words": [
+    "24 Argentina",
+    "28 Where",
+    "30 Birthday",
+    "33 Hungry",
+    "36 Music",
+    "42 Deaf",
+    "46 Candy",
+    "50 Accept",
+    "51 Thanks",
+    "56 Help",
+    "57 Dance",
+    "59 Buy",
+    "61 Run",
+    "63 Give",
+    "64 Find"
+  ],
+  "dropped_words": [
+    "40 Patience"
+  ],
+  "train_clips": 525,
+  "val_clips": 75,
+  "test_clips": 150,
+  "train_accuracy": 0.9962,
+  "val_accuracy": 0.7467,
+  "accuracy": 0.76,
+  "macro_precision": 0.7629,
+  "macro_recall": 0.76,
+  "macro_f1": 0.7528,
+  "best_epoch": 34,
+  "ms_per_clip": 0.96,
+  "notes": "Comparison model only. The app uses the Random Forest. Test signers 009 and 010 were never used for training or model selection."
+}

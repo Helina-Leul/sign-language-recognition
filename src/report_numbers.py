@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SPLIT_CSV = ROOT / "data" / "split.csv"
 KP_NPZ = ROOT / "data" / "keypoints.npz"
 MET_JSON = ROOT / "results" / "metrics_rf.json"
+MET_GRU = ROOT / "results" / "metrics_gru.json"
 DROP_SIGNS = {40}
 
 df = pd.read_csv(SPLIT_CSV)
@@ -27,7 +28,7 @@ if "subject" in df.columns:
 kp = np.load(KP_NPZ)
 names = [str(n) for n in kp["names"]]
 idx = {n: i for i, n in enumerate(names)}
-df["name"] = df["file"].map(lambda p: Path(p).stem)
+df["name"] = df["file"].map(lambda p: Path(str(p).replace("\\", "/")).stem)
 mask = kp["mask"]
 
 print("=== Hand detection (share of frames with any hand) ===")
@@ -38,3 +39,9 @@ for s in ["train", "val", "test"]:
 
 print("=== RF test metrics (results/metrics_rf.json) ===")
 print(MET_JSON.read_text())
+
+print("=== GRU test metrics (results/metrics_gru.json) ===")
+if MET_GRU.exists():
+    print(MET_GRU.read_text())
+else:
+    print("Missing. Run: python src\\train_gru.py")
