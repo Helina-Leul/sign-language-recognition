@@ -1,3 +1,5 @@
+documentation.ipynb   analysis notebook (data checks, plots, result tables)
+
 # Sign Language Word Recognition
 
 Recognize 15 isolated signs from LSA64. The app uses hand landmarks (MediaPipe) and a Random Forest. A GRU model is trained for comparison.
@@ -35,6 +37,14 @@ python src\app.py                     # start the app at http://127.0.0.1:7860
 ```
 
 The app has two tabs: **Upload video** and **Live webcam**. Press **Stop camera** before you switch tabs or stop the app.
+
+## Notebook
+
+`documentation.ipynb` shows the data checks, plots and result tables.
+
+```powershell
+pip install notebook
+python -m notebook
 
 ## Results
 
